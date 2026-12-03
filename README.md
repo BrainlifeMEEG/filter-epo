@@ -16,7 +16,7 @@
 
 > **Band-pass filters epoched MEG/EEG data with MNE-Python Epochs.filter (FIR or IIR) and reports the filter response and the spectra before and after filtering.**
 
-Applies `mne.Epochs.filter` with the given cut-offs and filter-design options to the selected channels (`picks`) and saves the filtered epochs. It also plots the frequency response of the band-pass filter (`mne.filter.create_filter` and `mne.viz.plot_filter`) and builds an HTML report comparing the original and the filtered epochs with their power spectral densities; `product.json` shows the response plot. A separate notch step (`notch`, run before the band-pass) exists in the script but currently fails, see Limitations. Use it on epochs `.fif` data; filtering continuous data first is usually preferable, because filtering short epochs can introduce edge artefacts.
+Applies `mne.Epochs.filter` with the given cut-offs and filter-design options to the selected channels (`picks`) and saves the filtered epochs. It also plots the frequency response of the band-pass filter (`mne.filter.create_filter` and `mne.viz.plot_filter`) and builds an HTML report comparing the original and the filtered epochs with their power spectral densities; `product.json` shows the response plot. An optional notch step (`notch`) runs before the band-pass on the same channels and removes line noise with `mne.filter.notch_filter`. Use it on epochs `.fif` data; filtering continuous data first is usually preferable, because filtering short epochs can introduce edge artefacts.
 
 | | |
 |---|---|
@@ -48,7 +48,7 @@ Applies `mne.Epochs.filter` with the given cut-offs and filter-design options to
 | `l_freq` | number | `required` | Lower pass-band edge (Hz). The key must be present; blank becomes `None` (no lower edge, so the data are only low-passed), which MNE accepts. |
 | `h_freq` | number | `required` | Upper pass-band edge (Hz). The key must be present; blank becomes `None` (no upper edge, so the data are only high-passed), which MNE accepts. |
 | `picks` | string | `required` | Channels to filter, passed to MNE as given: a channel type (e.g. `eeg`), a channel name, `all` or `data`. The key must be present; blank becomes `None`, which MNE accepts and which picks all data channels. A comma-separated list is not parsed and is rejected by MNE. |
-| `notch` | string | `required` | Comma-separated integer frequencies (Hz) for a separate notch filter, run before the band-pass. The key must be present; blank becomes `None` and skips the step. Currently fails when set, see Limitations. |
+| `notch` | string | `required` | Frequencies (Hz) for a separate notch filter, run before the band-pass on the channels selected by `picks`, e.g. `50, 100`. Decimals are allowed; separate items with commas, semicolons or spaces (empty items are ignored). The key must be present; blank becomes `None` and skips the step. Frequencies at or above the Nyquist frequency are skipped with a warning; a non-numeric or non-positive value stops the App with an error in `product.json`. See Technical Details. |
 | `filter_length` | string | `required` | FIR filter length: `auto` (chosen from the transition bandwidths) or a duration such as `10s` or `5500ms`. A blank value is rejected by MNE. |
 | `l_trans_bandwidth` | string | `required` | Transition bandwidth at the low cut-off: `auto` (chosen from `l_freq`). Only used when `method` is `fir`. A blank value is rejected by MNE. |
 | `h_trans_bandwidth` | string | `required` | Transition bandwidth at the high cut-off: `auto` (chosen from `h_freq`). Only used when `method` is `fir`. A blank value is rejected by MNE. |
@@ -70,7 +70,7 @@ Applies `mne.Epochs.filter` with the given cut-offs and filter-design options to
 
 1. Open the App at [doi.org/10.25663/brainlife.app.758](https://doi.org/10.25663/brainlife.app.758).
 2. Select the input `epo`: a `neuro/meeg/mne/epochs` dataset from your project.
-3. Set the pass-band edges `l_freq` and `h_freq` and the filter-design options, and leave `notch` empty (see Limitations).
+3. Set the pass-band edges `l_freq` and `h_freq` and the filter-design options, and optionally the line-noise frequencies in `notch` (e.g. `50, 100`).
 4. Press **Execute**.
 5. The filtered epochs (`meg-epo.fif`), the filter-response figure and the HTML report (`report.html`) are saved to your project.
 
@@ -126,7 +126,7 @@ The input path is the config key `epo` (an epochs `.fif` file); the other keys a
 | `l_freq` | number | `required` | Lower pass-band edge (Hz). The key must be present; blank becomes `None` (no lower edge, so the data are only low-passed), which MNE accepts. |
 | `h_freq` | number | `required` | Upper pass-band edge (Hz). The key must be present; blank becomes `None` (no upper edge, so the data are only high-passed), which MNE accepts. |
 | `picks` | string | `required` | Channels to filter, passed to MNE as given: a channel type (e.g. `eeg`), a channel name, `all` or `data`. The key must be present; blank becomes `None`, which MNE accepts and which picks all data channels. A comma-separated list is not parsed and is rejected by MNE. |
-| `notch` | string | `required` | Comma-separated integer frequencies (Hz) for a separate notch filter, run before the band-pass. The key must be present; blank becomes `None` and skips the step. Currently fails when set, see Limitations. |
+| `notch` | string | `required` | Frequencies (Hz) for a separate notch filter, run before the band-pass on the channels selected by `picks`, e.g. `50, 100`. Decimals are allowed; separate items with commas, semicolons or spaces (empty items are ignored). The key must be present; blank becomes `None` and skips the step. Frequencies at or above the Nyquist frequency are skipped with a warning; a non-numeric or non-positive value stops the App with an error in `product.json`. See Technical Details. |
 | `filter_length` | string | `required` | FIR filter length: `auto` (chosen from the transition bandwidths) or a duration such as `10s` or `5500ms`. A blank value is rejected by MNE. |
 | `l_trans_bandwidth` | string | `required` | Transition bandwidth at the low cut-off: `auto` (chosen from `l_freq`). Only used when `method` is `fir`. A numeric string such as `"0.5"` is rejected by MNE; a blank value is too. |
 | `h_trans_bandwidth` | string | `required` | Transition bandwidth at the high cut-off: `auto` (chosen from `h_freq`). Only used when `method` is `fir`. A numeric string such as `"3"` is rejected by MNE; a blank value is too. |
@@ -149,7 +149,9 @@ The filter response plot is computed with `mne.filter.create_filter()` from the 
 
 ### Notch Filtering
 
-When `notch` is set, the script applies a separate notch filter before the band-pass. Frequencies are parsed from the list by splitting on non-word characters and converted to integers, so decimal frequencies are not supported. See Limitations for the current state of this step.
+When `notch` is set, the script applies a separate notch filter before the band-pass. `mne.Epochs` has no `notch_filter` method, so the App runs `mne.filter.notch_filter` (zero-phase FIR, Hamming window, stop band of `freq / 200` Hz and 1 Hz transition bands) on the epochs data through `Epochs.apply_function`. Only the channels selected by `picks` are filtered (blank selects all data channels, as in `Epochs.filter`); the other channels are left unchanged. The frequencies are parsed as decimal numbers from items separated by commas, semicolons or spaces, so `50.5` is one frequency and a trailing separator is harmless.
+
+MNE's default notch design is a 6.6 s long FIR filter, which does not fit in typical epochs and would then barely attenuate the line. When the epochs are shorter than 6.6 s, the App therefore designs a shorter filter that fits in an epoch: the stop band and each transition band are `3.6 / T` Hz wide, where `T` is the epoch duration in seconds (3.6 Hz for 1 s epochs). The notch is then wider, so it also attenuates frequencies close to the requested ones, and a warning with the widths used is written to `product.json`. Frequencies at or above the Nyquist frequency are skipped with a warning. If the epochs are too short for the requested frequencies (for example 0.1 s epochs with a 50 Hz notch), the App writes an error to `product.json` and exits.
 
 ### Report Generation
 
@@ -163,10 +165,9 @@ Uses the MNE-Python `Report` class to create an interactive HTML report (`out_re
 
 ## Limitations
 
-- **Notch filtering currently fails.** `main.py` calls `epo.notch_filter(...)` when `notch` is not blank, but `mne.Epochs` has no `notch_filter` method in MNE 1.12.1 (the version in the container), so the App stops with an `AttributeError`. Leave `notch` blank.
+- On epochs shorter than 6.6 s the notch is wider than MNE's default (a stop band of `3.6 / T` Hz, see Technical Details) and also attenuates nearby frequencies; its frequency resolution cannot be better than the epoch length allows. Notch the continuous data instead if you need a narrow notch.
 - Filtering short epochs can introduce edge artefacts; filtering continuous data first is usually preferable.
 - Several parameters must not be left blank (see `Configuration Parameters`); a blank value makes MNE raise a `TypeError`.
-- A trailing separator in `notch` (e.g. `"50, 100,"`) produces an empty item and raises a `ValueError`.
 
 ## Citing
 
