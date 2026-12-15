@@ -21,7 +21,7 @@ Applies `mne.Epochs.filter` with the given cut-offs and filter-design options to
 | | |
 |---|---|
 | **Inputs** | `neuro/meeg/mne/epochs` |
-| **Outputs** | `neuro/meeg/mne/epochs` · `generic/image/png` · `report/html` |
+| **Outputs** | `neuro/meeg/mne/epochs` · `report/html` |
 | **Container** | `brainlifemeeg/mne:1.12.1` |
 | **Resources** | 4 CPUs · 20 GB memory · 2 h walltime |
 | **Run it** | [doi.org/10.25663/brainlife.app.758](https://doi.org/10.25663/brainlife.app.758) |
@@ -37,7 +37,7 @@ Applies `mne.Epochs.filter` with the given cut-offs and filter-design options to
 | Output | Datatype | Description |
 |---|---|---|
 | `out_dir` | `neuro/meeg/mne/epochs` (tag `filt-epo`) | Filtered epochs (`meg-epo.fif`). |
-| `out_figs` | `generic/image/png` | Frequency-response plot of the band-pass filter (`filter_response.png`). |
+| `out_figs` | — | Frequency-response plot of the band-pass filter (`filter_response.png`); not archived, shown in `product.json`. |
 | `out_report` | `report/html` | HTML report comparing original and filtered epochs, with their power spectral densities (`report.html`). |
 
 <details>
@@ -72,7 +72,7 @@ Applies `mne.Epochs.filter` with the given cut-offs and filter-design options to
 2. Select the input `epo`: a `neuro/meeg/mne/epochs` dataset from your project.
 3. Set the pass-band edges `l_freq` and `h_freq` and the filter-design options, and optionally the line-noise frequencies in `notch` (e.g. `50, 100`).
 4. Press **Execute**.
-5. The filtered epochs (`meg-epo.fif`), the filter-response figure and the HTML report (`report.html`) are saved to your project.
+5. The filtered epochs (`meg-epo.fif`) and the HTML report (`report.html`) are saved to your project; the filter-response figure is shown on the process page.
 
 ### Locally
 
