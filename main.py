@@ -45,6 +45,8 @@ from brainlife_utils import (
     create_product_json,
     add_info_to_product,
     add_image_to_product,
+    exit_with_error,
+    warnings_to_product,
     require_config_keys
 )
 
@@ -77,7 +79,7 @@ f = mne.filter.create_filter(epo_orig.get_data(),
                              fir_design=config['fir_design'])
 
 plt.figure()
-fig = plot_filter(f, sfreq)
+fig = plot_filter(f, sfreq, show=False)
 fig_path = os.path.join('out_figs', 'filter_response.png')
 plt.savefig(fig_path)
 
@@ -94,9 +96,7 @@ if config['notch']:
         if not all(math.isfinite(fr) and fr > 0 for fr in notch_freqs):
             raise ValueError("notch frequencies must be positive numbers")
     except ValueError as err:
-        add_info_to_product(product_items, f"Invalid 'notch' parameter {config['notch']!r}: {err}", 'error')
-        create_product_json(product_items)
-        sys.exit(1)
+        exit_with_error(product_items, f"Invalid 'notch' parameter {config['notch']!r}: {err}")
     above_nyquist = [fr for fr in notch_freqs if fr >= sfreq / 2]
     if above_nyquist:
         notch_freqs = [fr for fr in notch_freqs if fr < sfreq / 2]
@@ -126,26 +126,26 @@ if notch_freqs:
                                                                 picks=notch_idx, **notch_kwargs),
                            channel_wise=False)
     except (ValueError, TypeError) as err:
-        add_info_to_product(product_items,
-                            f"Notch filter failed (the epochs may be too short for these notch frequencies): {err}",
-                            'error')
-        create_product_json(product_items)
-        sys.exit(1)
+        exit_with_error(product_items,
+                        f"Notch filter failed (the epochs may be too short for these notch frequencies): {err}")
     add_info_to_product(product_items, f"Notch filter applied at {notch_freqs} Hz", 'info')
 
-epo.filter(picks=config['picks'],
-           l_freq=config['l_freq'],
-           h_freq=config['h_freq'],
-           filter_length=config['filter_length'],
-           l_trans_bandwidth=config['l_trans_bandwidth'],
-           h_trans_bandwidth=config['h_trans_bandwidth'],
-           method=config['method'],
-           iir_params=config['iir_params'],
-           phase=config['phase'],
-           fir_window=config['fir_window'],
-           fir_design=config['fir_design'],
-           skip_by_annotation=config['skip_by_annotation'],
-           pad=config['pad'])
+# MNE's own warnings about this filter (e.g. "filter_length is longer than the
+# signal, distortion is likely") are shown on brainlife.io, not only in the .err file.
+with warnings_to_product(product_items, prefix='Filter: '):
+    epo.filter(picks=config['picks'],
+               l_freq=config['l_freq'],
+               h_freq=config['h_freq'],
+               filter_length=config['filter_length'],
+               l_trans_bandwidth=config['l_trans_bandwidth'],
+               h_trans_bandwidth=config['h_trans_bandwidth'],
+               method=config['method'],
+               iir_params=config['iir_params'],
+               phase=config['phase'],
+               fir_window=config['fir_window'],
+               fir_design=config['fir_design'],
+               skip_by_annotation=config['skip_by_annotation'],
+               pad=config['pad'])
 
 report = mne.Report(title='Filtering report')
 report.add_figure(fig, title='Filter')
